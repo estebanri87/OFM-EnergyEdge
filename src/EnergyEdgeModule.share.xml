@@ -107,6 +107,7 @@
                 <Parameter Id="%AID%_UP-%TT%00008" Name="MvSocEnable"  ParameterType="%AID%_PT-CheckBox" Offset="0" BitOffset="3" Text="Batterie-SoC"      Value="0" />
                 <Parameter Id="%AID%_UP-%TT%00025" Name="ShowModbusActive" ParameterType="%AID%_PT-CheckBox" Offset="0" BitOffset="4" Text="Status 'Modbus-Server aktiv' verwenden" Value="1" />
                 <Parameter Id="%AID%_UP-%TT%00026" Name="ShowApiReachable" ParameterType="%AID%_PT-CheckBox" Offset="0" BitOffset="5" Text="Status 'EX 1-API erreichbar' verwenden" Value="1" />
+                <Parameter Id="%AID%_UP-%TT%00062" Name="ModbusRestartDevice" ParameterType="%AID%_PT-CheckBox" Offset="0" BitOffset="6" Text="Gerät neu starten, wenn der Modbus-Server ausgefallen bleibt" Value="0" />
               </Union>
               <!-- PV-Leistung (pW): Sende-Einstellungen (Byte 41-47) -->
               <Union SizeInBit="8">
@@ -285,6 +286,7 @@
               <ParameterRef Id="%AID%_UP-%TT%00059_R-%TT%0005901" RefId="%AID%_UP-%TT%00059" />
               <ParameterRef Id="%AID%_UP-%TT%00060_R-%TT%0006001" RefId="%AID%_UP-%TT%00060" />
               <ParameterRef Id="%AID%_UP-%TT%00061_R-%TT%0006101" RefId="%AID%_UP-%TT%00061" />
+              <ParameterRef Id="%AID%_UP-%TT%00062_R-%TT%0006201" RefId="%AID%_UP-%TT%00062" />
               <ParameterRef Id="%AID%_UP-%TT%00052_R-%TT%0005201" RefId="%AID%_UP-%TT%00052" />
               <ParameterRef Id="%AID%_UP-%TT%00053_R-%TT%0005301" RefId="%AID%_UP-%TT%00053" />
               <ParameterRef Id="%AID%_UP-%TT%00054_R-%TT%0005401" RefId="%AID%_UP-%TT%00054" />
@@ -332,6 +334,7 @@
                 <ParameterSeparator Id="%AID%_PS-nnn" Text="Modbus-Server" UIHint="Headline" />
                 <ParameterRefRef IndentLevel="1" RefId="%AID%_UP-%TT%00001_R-%TT%0000101" HelpContext="EEX-Modbus-Server-Ports" />
                 <ParameterRefRef IndentLevel="1" RefId="%AID%_UP-%TT%00002_R-%TT%0000201" HelpContext="EEX-Modbus-Server-Ports" />
+                <ParameterRefRef IndentLevel="1" RefId="%AID%_UP-%TT%00062_R-%TT%0006201" HelpContext="EEX-Modbus-Server-Ports" />
                 <ParameterSeparator Id="%AID%_PS-nnn" Text="" UIHint="HorizontalRuler" />
                 <ParameterSeparator Id="%AID%_PS-nnn" Text="EX 1-API (Verbindung)" UIHint="Headline" />
                 <ParameterSeparator Id="%AID%_PS-nnn" Text="Gilt für Virtual Switch, EX 1 Messwerte und Gerätewerte." />

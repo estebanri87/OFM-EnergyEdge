@@ -19,6 +19,11 @@ std::vector<PortServer> g_portServers;
 // Modbus max registers per read response (FC3/FC4).
 constexpr uint16_t MODBUS_MAX_WORDS = 125;
 
+// Der EX.1 öffnet je Gerät eine eigene Verbindung; 4 Plätze reichten bei 6 Geräten auf
+// einem Port nicht. Das Leerlauf-Timeout räumt halboffene Verbindungen ab.
+constexpr uint8_t MAX_CLIENTS = 8;
+constexpr uint32_t IDLE_TIMEOUT_MS = 60000;
+
 ModbusMessage makeWorker(ModbusSource* source, ModbusMessage request)
 {
     uint16_t addr = 0, words = 0;
@@ -55,8 +60,8 @@ ModbusServerTCPasync* EnergyEdgeServer::serverForPort(uint16_t port)
             return ps.server;
 
     auto* server = new ModbusServerTCPasync();
-    // maxClients 4, idle timeout 20 s. Async -> no loop() polling required.
-    server->start(port, 4, 20000);
+    // Async -> no loop() polling required.
+    server->start(port, MAX_CLIENTS, IDLE_TIMEOUT_MS);
     g_portServers.push_back({port, server});
     _servers.push_back(server);
     log_i("EnergyEdge: Modbus TCP server listening on port %d", port);
@@ -82,4 +87,25 @@ void EnergyEdgeServer::start(ModbusSource** sources, uint8_t count)
     }
 
     _started = true;
+}
+
+uint16_t EnergyEdgeServer::activeClients(uint16_t port)
+{
+    for (auto& ps : g_portServers)
+        if (ps.port == port)
+            return ps.server->activeClients();
+    return 0;
+}
+
+void EnergyEdgeServer::restart(uint16_t port)
+{
+    for (auto& ps : g_portServers)
+        if (ps.port == port)
+        {
+            // stop() schließt Listener und alle Client-Verbindungen; die registrierten
+            // Worker bleiben erhalten.
+            ps.server->stop();
+            ps.server->start(port, MAX_CLIENTS, IDLE_TIMEOUT_MS);
+            log_w("EnergyEdge: Modbus TCP server on port %d restarted", port);
+        }
 }

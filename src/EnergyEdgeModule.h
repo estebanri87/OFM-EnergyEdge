@@ -53,6 +53,18 @@ class EnergyEdgeModule : public EEXChannelOwnerModule
     bool _statusSent = false;
     void updateStatusKos();
 
+    // Selbstheilung: liest der EX.1 auf einem Port nicht mehr, obwohl er es seit dem Start
+    // schon getan hat, wird der Modbus-Server dieses Ports neu gestartet.
+    struct PortWatch
+    {
+        uint16_t port;
+        uint32_t lastRestartMs;
+        uint8_t restarts; // erfolglose Server-Neustarts in Folge
+    };
+    std::vector<PortWatch> _portWatch;
+    uint32_t _lastWatchdogMs = 0;
+    void checkServerWatchdog();
+
   public:
     EnergyEdgeModule();
 

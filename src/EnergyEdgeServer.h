@@ -23,6 +23,12 @@ class EnergyEdgeServer
     void start(ModbusSource** sources, uint8_t count);
     bool started() const { return _started; }
 
+    // Aktive TCP-Verbindungen auf einem Port (Diagnose).
+    uint16_t activeClients(uint16_t port);
+    // Listener eines Ports schließen und neu öffnen (Selbstheilung). Nur aufrufen, wenn
+    // auf dem Port gerade keine Anfragen laufen - stop() löscht die Client-Objekte.
+    void restart(uint16_t port);
+
   private:
     ModbusServerTCPasync* serverForPort(uint16_t port);
 };

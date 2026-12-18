@@ -1,5 +1,16 @@
 # Changelog OFM-EnergyEdgeModule
 
+## 0.9.1 - 2026-12-18
+
+### Added
+- Selbstheilung des Modbus-Servers: bleibt die Abfrage des EX 1 auf einem Port 3 Minuten
+  aus, wird der Server dieses Ports neu gestartet. Neuer Parameter **Gerät neu starten, wenn
+  der Modbus-Server ausgefallen bleibt** (Standard aus) für den Geräteneustart als letzte Stufe.
+- Konsole `eex`: Verbindungen je Port, Zeit seit der letzten Abfrage je Kanal, freier Heap.
+
+### Changed
+- Modbus-Server: 8 statt 4 gleichzeitige Verbindungen je Port, Leerlauf-Timeout 60 s statt 20 s.
+
 ## 0.9.0 - 2026-09-28
 
 ### Breaking

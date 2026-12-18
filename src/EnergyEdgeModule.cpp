@@ -69,10 +69,18 @@ void EnergyEdgeModule::setup()
 
     _meters.clear();
     _switches.clear();
+    _portWatch.clear();
     for (uint8_t i = 0; i < getNumberOfChannels(); i++)
     {
         if (auto* m = meterAt(i))
+        {
             _meters.push_back(m);
+            bool known = false;
+            for (auto& pw : _portWatch)
+                known = known || (pw.port == m->port());
+            if (!known)
+                _portWatch.push_back({m->port(), 0, 0});
+        }
         else if (auto* s = switchAt(i))
             _switches.push_back(s);
     }
@@ -96,6 +104,58 @@ void EnergyEdgeModule::loop()
 #endif
 
     updateStatusKos();
+    checkServerWatchdog();
+}
+
+void EnergyEdgeModule::checkServerWatchdog()
+{
+    // Länger als das Leerlauf-Timeout des Servers (60 s): nach dieser Stille gibt es keine
+    // lebende Verbindung mehr, deren Callback mit dem Neustart kollidieren könnte.
+    const uint32_t SILENCE_MS = 180000;
+    const uint8_t RESTARTS_BEFORE_REBOOT = 3;
+
+    if (!_server.started() || !openknxNetwork.established() || !delayCheck(_lastWatchdogMs, 10000))
+        return;
+    _lastWatchdogMs = millis();
+
+    for (auto& pw : _portWatch)
+    {
+        bool seen = false;
+        uint32_t age = UINT32_MAX;
+        for (auto* m : _meters)
+        {
+            uint32_t last = m->lastRequestMs(); // vor millis() lesen (Worker läuft parallel)
+            if (m->port() != pw.port || last == 0)
+                continue;
+            seen = true;
+            uint32_t a = millis() - last;
+            if (a < age)
+                age = a;
+        }
+        if (!seen)
+            continue; // EX.1 hat seit dem Start nie gelesen -> nichts zu heilen
+        if (age < SILENCE_MS)
+        {
+            pw.restarts = 0;
+            continue;
+        }
+        if (pw.restarts > 0 && !delayCheck(pw.lastRestartMs, SILENCE_MS))
+            continue; // dem letzten Neustart Zeit geben
+
+        if (pw.restarts >= RESTARTS_BEFORE_REBOOT && (bool)ParamEEX_ModbusRestartDevice)
+        {
+            logErrorP("EnergyEdge: Port %d trotz %d Server-Neustarts ohne Abfrage -> Geraeteneustart",
+                      pw.port, pw.restarts);
+            openknx.restart(); // sichert vorher den Flash (SolarEdge-Zähler)
+        }
+
+        logErrorP("EnergyEdge: seit %lu s keine Modbus-Abfrage auf Port %d -> Server-Neustart",
+                  (unsigned long)(age / 1000), pw.port);
+        _server.restart(pw.port);
+        pw.lastRestartMs = millis();
+        if (pw.restarts < 255)
+            pw.restarts++;
+    }
 }
 
 void EnergyEdgeModule::updateStatusKos()
@@ -168,12 +228,21 @@ bool EnergyEdgeModule::processCommand(const std::string cmd, bool diagnoseKo)
     if (cmd != "eex")
         return false;
 
-    logInfoP("EnergyEdge: %d meters, %d switches, server %s", (int)_meters.size(),
-             (int)_switches.size(), _server.started() ? "running" : "not started");
+    logInfoP("EnergyEdge: %d meters, %d switches, server %s, free heap %d (min %d)", (int)_meters.size(),
+             (int)_switches.size(), _server.started() ? "running" : "not started",
+             (int)freeMemory(), (int)openknx.common.freeMemoryMin());
+    for (auto& pw : _portWatch)
+        logInfoP("  port %d: %d Verbindung(en), %d Server-Neustart(s) in Folge", pw.port,
+                 (int)_server.activeClients(pw.port), pw.restarts);
     for (auto* ch : _meters)
     {
-        logInfoP("  unit %d fc %d port %d -> %.1f W", ch->unitId(), ch->functionCode(),
-                 ch->port(), ch->currentWatt());
+        if (ch->lastRequestMs() == 0)
+            logInfoP("  unit %d fc %d port %d -> %.1f W, noch keine Abfrage", ch->unitId(),
+                     ch->functionCode(), ch->port(), ch->currentWatt());
+        else
+            logInfoP("  unit %d fc %d port %d -> %.1f W, letzte Abfrage vor %lu s", ch->unitId(),
+                     ch->functionCode(), ch->port(), ch->currentWatt(),
+                     (unsigned long)((millis() - ch->lastRequestMs()) / 1000));
         for (uint8_t i = 0; i < ch->reqLogCount(); i++)
             logInfoP("      EX.1 liest: addr %d cnt %d", ch->reqLogAddr(i), ch->reqLogWords(i));
     }
