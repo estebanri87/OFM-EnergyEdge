@@ -4,6 +4,7 @@
 #include "BaseMeterChannel.h"
 #include "EnergyEdgeModule.h"
 #include "NetworkModule.h"
+#include "OpenKNX/Charset.hpp"
 #include "OpenKNX/Network/Webserver/WebRequest.h"
 #include "OpenKNX/Network/Webserver/WebResponse.h"
 #include "OpenKNX/Network/Webserver/Webserver.h"
@@ -51,6 +52,15 @@ namespace
             if ((uint8_t)c < 0x20) continue; // Steuerzeichen haben in der Anzeige nichts verloren
             r += c;
         }
+        return r;
+    }
+
+    // Beschreibung des Kanals aus der ETS (ISO-8859-15) -> UTF-8
+    std::string channelName(uint8_t channelIndex)
+    {
+        const char* s = (const char* )knx.paramData(EEX_ParamBlockOffset + channelIndex * EEX_ParamBlockSize + EEX_ChannelName);
+        std::string r;
+        OpenKNX::Charset::encodeUtf8(r, s, strnlen(s, EEX_ChannelNameLength));
         return r;
     }
 
@@ -294,12 +304,12 @@ void EnergyEdgeWebPage::handleStatus(WebRequest& req, WebResponse& res)
         html += "<p class='yellow'>Kein Zähler konfiguriert. Zähler werden in der ETS als Kanal mit der Kategorie Energiemessung, Smart Meter oder Wechselrichter angelegt.</p>";
     else
     {
-        html += "<table><thead><tr><th>Unit-ID</th><th>Port</th><th>Typ</th><th>Leistung</th><th>Bezug</th>"
+        html += "<table><thead><tr><th>Name</th><th>Unit-ID</th><th>Port</th><th>Typ</th><th>Leistung</th><th>Bezug</th>"
                 "<th>Einspeisung</th><th>Abfrage durch EX.1</th></tr></thead><tbody>";
         for (BaseMeterChannel* meter : _module.meters())
         {
             const Row& row = rows[r++];
-            html += "<tr id='" + row.id + "'><td>" + std::to_string(meter->unitId()) + "</td><td>" + std::to_string(meter->port()) + "</td>";
+            html += "<tr id='" + row.id + "'><td>" + htmlEscape(channelName(meter->index())) + "</td><td>" + std::to_string(meter->unitId()) + "</td><td>" + std::to_string(meter->port()) + "</td>";
             html += "<td>" + std::string(meterTypeText(*meter)) + "</td>" + cellsHtml(row) + "</tr>";
         }
         html += "</tbody></table>";
@@ -308,11 +318,11 @@ void EnergyEdgeWebPage::handleStatus(WebRequest& req, WebResponse& res)
     if (!_module.switches().empty())
     {
         html += "<h2>Virtuelle Schalter</h2>";
-        html += "<table><thead><tr><th>Geräte-ID im EX.1</th><th>Zustand</th></tr></thead><tbody>";
+        html += "<table><thead><tr><th>Name</th><th>Geräte-ID im EX.1</th><th>Zustand</th></tr></thead><tbody>";
         for (VirtualSwitchChannel* sw : _module.switches())
         {
             const Row& row = rows[r++];
-            html += "<tr id='" + row.id + "'><td>" + (sw->hasDeviceId() ? htmlEscape(sw->deviceId()) : std::string("(ohne ID: einziger Schalter)")) + "</td>";
+            html += "<tr id='" + row.id + "'><td>" + htmlEscape(channelName(sw->index())) + "</td><td>" + (sw->hasDeviceId() ? htmlEscape(sw->deviceId()) : std::string("(ohne ID: einziger Schalter)")) + "</td>";
             html += cellsHtml(row) + "</tr>";
         }
         html += "</tbody></table>";

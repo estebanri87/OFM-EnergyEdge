@@ -14,6 +14,7 @@ class VirtualSwitchChannel : public OpenKNX::Channel
 
   public:
     explicit VirtualSwitchChannel(uint8_t channelIndex);
+    uint8_t index() const { return _channelIndex; }
 
     const std::string name() override;
     void setup() override;

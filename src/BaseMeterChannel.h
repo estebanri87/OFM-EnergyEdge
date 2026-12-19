@@ -72,6 +72,7 @@ class BaseMeterChannel : public OpenKNX::Channel, public ModbusSource
     void processInputKo(GroupObject& ko) override;
 
     // --- Modbus interface (read by EnergyEdgeServer worker) ---
+    uint8_t index() const { return _channelIndex; }
     uint8_t unitId() const { return _unitId; }
     uint16_t port() const { return _port; }
     virtual uint8_t functionCode() const = 0; // EEX_FC_READ_HOLDING / _READ_INPUT
