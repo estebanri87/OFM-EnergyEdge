@@ -2,10 +2,33 @@
 #include "OpenKNX.h"
 #include "ChannelOwnerModule.h"
 #include "EnergyEdgeServer.h"
+#include "EnergyEdgeWebPage.h"
 #include <vector>
 
 class BaseMeterChannel;
 class VirtualSwitchChannel;
+
+// Modulzustand für die Statusseite (EnergyEdgeWebPage). Leistungen in W, wie von
+// /v2/point geliefert (Laden und Entladen getrennt, beide positiv).
+struct EnergyEdgeStatus
+{
+    bool serverStarted;      // Modbus-Server läuft
+    bool apiPolled;          // /v2/point wird abgefragt (Schalter oder Messwerte, IP, Intervall)
+    bool apiReachable;       // letzte Abfrage erfolgreich
+    uint32_t pointUpdatedMs; // millis() der letzten ausgewerteten Antwort, 0 = noch keine
+    float pvW;
+    float consW;
+    float batChargeW;
+    float batDischargeW;
+    float soc; // %
+};
+
+struct EnergyEdgePortStatus
+{
+    uint16_t port;
+    uint16_t clients; // aktive TCP-Verbindungen
+    uint8_t restarts; // erfolglose Server-Neustarts in Folge
+};
 
 // KNX <-> ABB Energy Edge EX.1 bridge. Metering direction (KNX -> Modbus) via emulated
 // Modbus meters (KElectric / SDM630 / SolarEdge); switching direction (EX.1 -> KNX) via
@@ -26,6 +49,10 @@ class EnergyEdgeModule : public EEXChannelOwnerModule
     uint32_t _lastSwitchPollMs = 0;
     void pollEx1Api();
     void processPointResponse(const std::string& body);
+    // Zuletzt gelesene Rohwerte aus /v2/point, nur für die Statusseite.
+    float _pointPvW = 0.0f, _pointConsW = 0.0f, _pointBatChargeW = 0.0f, _pointBatDischargeW = 0.0f,
+          _pointSoc = 0.0f;
+    uint32_t _pointUpdatedMs = 0; // 0 = noch keine Antwort ausgewertet
 
     // EX.1 Messwerte (API -> KNX): send-on-change (Hysterese) + zyklisch, je Wert.
     struct MvState
@@ -65,6 +92,10 @@ class EnergyEdgeModule : public EEXChannelOwnerModule
     uint32_t _lastWatchdogMs = 0;
     void checkServerWatchdog();
 
+#if defined(OPENKNX_WEBSERVER) && defined(ARDUINO_ARCH_ESP32)
+    EnergyEdgeWebPage _webPage{*this};
+#endif
+
   public:
     EnergyEdgeModule();
 
@@ -78,6 +109,13 @@ class EnergyEdgeModule : public EEXChannelOwnerModule
 
     void showHelp() override;
     bool processCommand(const std::string cmd, bool diagnoseKo) override;
+
+    // Zustand für die Statusseite. Nur aus dem Haupt-Loop aufrufen.
+    void webStatus(EnergyEdgeStatus& status);
+    uint8_t portCount() const { return (uint8_t)_portWatch.size(); }
+    EnergyEdgePortStatus portStatus(uint8_t index);
+    const std::vector<BaseMeterChannel*>& meters() const { return _meters; }
+    const std::vector<VirtualSwitchChannel*>& switches() const { return _switches; }
 
     // Flash persistence for the SolarEdge lifetime energy counter.
     uint16_t flashSize() override;

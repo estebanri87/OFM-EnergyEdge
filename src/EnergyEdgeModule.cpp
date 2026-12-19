@@ -85,6 +85,9 @@ void EnergyEdgeModule::setup()
             _switches.push_back(s);
     }
     logInfoP("EnergyEdge: %d meter, %d switch channel(s)", (int)_meters.size(), (int)_switches.size());
+#if defined(OPENKNX_WEBSERVER) && defined(ARDUINO_ARCH_ESP32)
+    _webPage.setup();
+#endif
 }
 
 void EnergyEdgeModule::loop()
@@ -105,6 +108,9 @@ void EnergyEdgeModule::loop()
 
     updateStatusKos();
     checkServerWatchdog();
+#if defined(OPENKNX_WEBSERVER) && defined(ARDUINO_ARCH_ESP32)
+    _webPage.loop();
+#endif
 }
 
 void EnergyEdgeModule::checkServerWatchdog()
@@ -249,6 +255,31 @@ bool EnergyEdgeModule::processCommand(const std::string cmd, bool diagnoseKo)
     return true;
 }
 
+void EnergyEdgeModule::webStatus(EnergyEdgeStatus& status)
+{
+    status.serverStarted = _server.started();
+    status.apiPolled = false;
+#ifdef OPENKNX_WEBCLIENT
+    // Dieselben Bedingungen wie in pollEx1Api().
+    const char* ip = (const char*)ParamEEX_EX1ApiIp;
+    status.apiPolled = (!_switches.empty() || measurementsEnabled()) &&
+                       ParamEEX_SwitchPollInterval != 0 && ip && ip[0];
+#endif
+    status.apiReachable = _apiReachable;
+    status.pointUpdatedMs = _pointUpdatedMs;
+    status.pvW = _pointPvW;
+    status.consW = _pointConsW;
+    status.batChargeW = _pointBatChargeW;
+    status.batDischargeW = _pointBatDischargeW;
+    status.soc = _pointSoc;
+}
+
+EnergyEdgePortStatus EnergyEdgeModule::portStatus(uint8_t index)
+{
+    const PortWatch& pw = _portWatch[index];
+    return {pw.port, _server.activeClients(pw.port), pw.restarts};
+}
+
 uint16_t EnergyEdgeModule::flashSize()
 {
     return 1 + (EEX_ChannelCount * EEX_FLASH_SLOT_SIZE); // version byte + per-channel slot
@@ -388,6 +419,14 @@ void EnergyEdgeModule::processPointResponse(const std::string& body)
         logDebugP("EnergyEdge: /v2/point JSON-Parse-Fehler");
         return;
     }
+
+    // Rohwerte für die Statusseite merken (unabhängig davon, welche Messwerte auf KNX gehen).
+    _pointPvW = doc["pW"] | 0.0f;
+    _pointConsW = doc["cW"] | 0.0f;
+    _pointBatChargeW = doc["bcW"] | 0.0f;
+    _pointBatDischargeW = doc["bdW"] | 0.0f;
+    _pointSoc = doc["soc"] | 0.0f;
+    _pointUpdatedMs = millis();
 
     // --- EX.1 Messwerte (Top-Level-Aggregate der Solar-Manager-API) ---
     if (measurementsEnabled())

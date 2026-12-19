@@ -22,5 +22,8 @@ class VirtualSwitchChannel : public OpenKNX::Channel
     // Vom Modul nach dem /v2/point-Poll aufgerufen.
     const char* deviceId() const { return _deviceId; }
     bool hasDeviceId() const { return _deviceId[0] != '\0'; }
+    // Zuletzt übernommener Zustand (Statusseite); state() gilt erst, wenn hasState().
+    bool hasState() const { return _hasState; }
+    bool state() const { return _lastState; }
     void applySwitchState(bool state); // sendet DPT 1.001 an den Aktor, nur bei Änderung
 };
